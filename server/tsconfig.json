@@ -12,6 +12,7 @@
     "forceConsistentCasingInFileNames": true
   },
   "include": ["src"],
+  "exclude": ["src/**/*.test.ts"],
   "ts-node": {
     "esm": true
   }

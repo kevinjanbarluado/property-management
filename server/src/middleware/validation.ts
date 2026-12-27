@@ -1,147 +1,84 @@
-import { Request, Response, NextFunction } from 'express';
+import type { NextFunction, Request, Response } from 'express';
+import { PROPERTY_STATUSES, PROPERTY_TYPES } from '../types/property.js';
 
 export interface ValidationRule {
   field: string;
-  required?: boolean;
-  type?: 'string' | 'email' | 'phone' | 'uuid';
-  minLength?: number;
+  type: 'string' | 'email' | 'phone' | 'uuid' | 'number' | 'integer';
   maxLength?: number;
-  pattern?: RegExp;
-  customValidator?: (value: any) => boolean | string;
+  max?: number;
+  oneOf?: readonly string[];
 }
 
-export class ValidationMiddleware {
-  static validate(validationRules: ValidationRule[]) {
-    return (req: Request, res: Response, next: NextFunction) => {
-      const errors: string[] = [];
-      const body = req.body;
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PHONE = /^\+?[\d\s\-()]{10,}$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-      for (const rule of validationRules) {
-        const value = body[rule.field];
+const problemWith = (value: unknown, rule: ValidationRule): string | null => {
+  if (value === '' || value === null || value === undefined) return 'is required';
 
-        // Check if required field is present
-        if (rule.required && (value === undefined || value === null || value === '')) {
-          errors.push(`${rule.field} is required`);
-          continue;
-        }
-
-        // Skip validation if field is not present and not required
-        if (!rule.required && (value === undefined || value === null || value === '')) {
-          continue;
-        }
-
-        // Type validation
-        if (rule.type === 'string' && typeof value !== 'string') {
-          errors.push(`${rule.field} must be a string`);
-          continue;
-        }
-
-        // Email validation
-        if (rule.type === 'email') {
-          const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-          if (!emailRegex.test(value)) {
-            errors.push(`${rule.field} must be a valid email address`);
-            continue;
-          }
-        }
-
-        // Phone validation
-        if (rule.type === 'phone') {
-          const phoneRegex = /^\+?[\d\s\-\(\)]{10,}$/;
-          if (!phoneRegex.test(value)) {
-            errors.push(`${rule.field} must be a valid phone number`);
-            continue;
-          }
-        }
-
-        // UUID validation
-        if (rule.type === 'uuid') {
-          const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-          if (!uuidRegex.test(value)) {
-            errors.push(`${rule.field} must be a valid UUID`);
-            continue;
-          }
-        }
-
-        // Length validation
-        if (rule.minLength && value.length < rule.minLength) {
-          errors.push(`${rule.field} must be at least ${rule.minLength} characters long`);
-        }
-
-        if (rule.maxLength && value.length > rule.maxLength) {
-          errors.push(`${rule.field} must be no more than ${rule.maxLength} characters long`);
-        }
-
-        // Pattern validation
-        if (rule.pattern && !rule.pattern.test(value)) {
-          errors.push(`${rule.field} format is invalid`);
-        }
-
-        // Custom validation
-        if (rule.customValidator) {
-          const customResult = rule.customValidator(value);
-          if (customResult !== true) {
-            errors.push(typeof customResult === 'string' ? customResult : `${rule.field} is invalid`);
-          }
-        }
-      }
-
-      if (errors.length > 0) {
-        return res.status(400).json({
-          success: false,
-          error: 'Validation failed',
-          message: 'Please check your input data',
-          details: errors
-        });
-      }
-
-      next();
-    };
+  if (rule.type === 'number' || rule.type === 'integer') {
+    if (typeof value !== 'number' || !Number.isFinite(value)) return 'must be a number';
+    if (rule.type === 'integer' && !Number.isInteger(value)) return 'must be a whole number';
+    if (value < 0) return 'must be 0 or more';
+    if (rule.max !== undefined && value > rule.max) return `must be no more than ${rule.max}`;
+    return null;
   }
 
-  static sanitizeInput(req: Request, res: Response, next: NextFunction) {
-    // Sanitize string inputs
-    const sanitizeString = (str: string): string => {
-      return str.trim().replace(/[<>]/g, '');
-    };
-
-    const sanitizeObject = (obj: any): any => {
-      if (typeof obj === 'string') {
-        return sanitizeString(obj);
-      }
-      if (typeof obj === 'object' && obj !== null) {
-        const sanitized: any = {};
-        for (const key in obj) {
-          sanitized[key] = sanitizeObject(obj[key]);
-        }
-        return sanitized;
-      }
-      return obj;
-    };
-
-    req.body = sanitizeObject(req.body);
-    next();
-  }
-}
-
-// Predefined validation rules for Property Agent
-export const PropertyAgentValidationRules = {
-  create: [
-    { field: 'firstName', required: true, type: 'string' as const, minLength: 1, maxLength: 50 },
-    { field: 'lastName', required: true, type: 'string' as const, minLength: 1, maxLength: 50 },
-    { field: 'email', required: true, type: 'email' as const, maxLength: 100 },
-    { field: 'mobileNumber', required: true, type: 'phone' as const, maxLength: 20 }
-  ] as ValidationRule[],
-  
-  update: [
-    { field: 'firstName', type: 'string' as const, minLength: 1, maxLength: 50 },
-    { field: 'lastName', type: 'string' as const, minLength: 1, maxLength: 50 },
-    { field: 'email', type: 'email' as const, maxLength: 100 },
-    { field: 'mobileNumber', type: 'phone' as const, maxLength: 20 }
-  ] as ValidationRule[],
-  
-  id: [
-    { field: 'id', required: true, type: 'uuid' as const }
-  ] as ValidationRule[]
+  if (typeof value !== 'string') return 'must be a string';
+  if (rule.type === 'email' && !EMAIL.test(value)) return 'must be a valid email address';
+  if (rule.type === 'phone' && !PHONE.test(value)) return 'must be a valid phone number';
+  if (rule.type === 'uuid' && !UUID.test(value)) return 'must be a valid UUID';
+  if (rule.maxLength && value.length > rule.maxLength) return `must be no more than ${rule.maxLength} characters long`;
+  if (rule.oneOf && !rule.oneOf.includes(value)) return `must be one of: ${rule.oneOf.join(', ')}`;
+  return null;
 };
 
+const clean = (value: unknown): unknown => (typeof value === 'string' ? value.trim().replace(/[<>]/g, '') : value);
+
+/**
+ * Cleans the body, keeps only known fields, and answers 400 if any are wrong.
+ * With `partial`, fields may be left out, but the ones sent must be valid.
+ */
+export const validate = (rules: ValidationRule[], { partial = false } = {}) =>
+  (req: Request, res: Response, next: NextFunction) => {
+    const input = req.body ?? {};
+    const body: Record<string, unknown> = {};
+    const details: string[] = [];
+
+    for (const rule of rules) {
+      const value = clean(input[rule.field]);
+      if (partial && value === undefined) continue;
+      const problem = problemWith(value, rule);
+      if (problem) details.push(`${rule.field} ${problem}`);
+      else body[rule.field] = value;
+    }
+
+    if (details.length > 0) {
+      return res.status(400).json({
+        success: false,
+        error: 'Validation failed',
+        message: 'Please check your input data',
+        details,
+      });
+    }
+
+    req.body = body;
+    next();
+  };
+
+export const agentRules: ValidationRule[] = [
+  { field: 'firstName', type: 'string', maxLength: 50 },
+  { field: 'lastName', type: 'string', maxLength: 50 },
+  { field: 'email', type: 'email', maxLength: 100 },
+  { field: 'mobileNumber', type: 'phone', maxLength: 20 },
+];
+
+export const propertyRules: ValidationRule[] = [
+  { field: 'agentId', type: 'uuid' },
+  { field: 'address', type: 'string', maxLength: 120 },
+  { field: 'type', type: 'string', oneOf: PROPERTY_TYPES },
+  { field: 'bedrooms', type: 'integer', max: 50 },
+  { field: 'bathrooms', type: 'number', max: 50 },
+  { field: 'rentAmount', type: 'number', max: 100_000_000 },
+  { field: 'status', type: 'string', oneOf: PROPERTY_STATUSES },
+];
