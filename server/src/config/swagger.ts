@@ -1,12 +1,23 @@
 import swaggerJsdoc from 'swagger-jsdoc';
+import { PROPERTY_STATUSES, PROPERTY_TYPES } from '../types/property.js';
+
+const propertyFields = {
+  agentId: { type: 'string', format: 'uuid', description: 'Agent who looks after the property' },
+  address: { type: 'string', example: '24 Mabini Street, Makati' },
+  type: { type: 'string', enum: [...PROPERTY_TYPES] },
+  bedrooms: { type: 'integer', example: 3 },
+  bathrooms: { type: 'number', example: 2.5 },
+  rentAmount: { type: 'number', description: 'Monthly rent', example: 45000 },
+  status: { type: 'string', enum: [...PROPERTY_STATUSES] },
+};
 
 const options: swaggerJsdoc.Options = {
   definition: {
     openapi: '3.0.0',
     info: {
-      title: 'Property Agent Management API',
+      title: 'Property Management API',
       version: '1.0.0',
-      description: 'API for managing property agents',
+      description: 'API for managing property agents and rental properties',
       contact: {
         name: 'API Support',
       },
@@ -114,6 +125,25 @@ const options: swaggerJsdoc.Options = {
               example: '+1234567890',
             },
           },
+        },
+        Property: {
+          type: 'object',
+          required: ['id', ...Object.keys(propertyFields), 'createdAt', 'updatedAt'],
+          properties: {
+            id: { type: 'string', format: 'uuid' },
+            ...propertyFields,
+            createdAt: { type: 'string', format: 'date-time' },
+            updatedAt: { type: 'string', format: 'date-time' },
+          },
+        },
+        CreatePropertyRequest: {
+          type: 'object',
+          required: Object.keys(propertyFields),
+          properties: propertyFields,
+        },
+        UpdatePropertyRequest: {
+          type: 'object',
+          properties: propertyFields,
         },
         Error: {
           type: 'object',
