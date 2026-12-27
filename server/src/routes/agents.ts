@@ -1,7 +1,7 @@
 import express from 'express';
 import { createAgent, getAllAgents, getAgent, updateAgent, deleteAgent } from '../store.js';
 import { CreatePropertyAgentRequest, UpdatePropertyAgentRequest } from '../types/propertyAgent.js';
-import { ValidationMiddleware, PropertyAgentValidationRules } from '../middleware/validation.js';
+import { agentRules, validate } from '../middleware/validation.js';
 
 const router = express.Router();
 
@@ -37,22 +37,9 @@ const router = express.Router();
  *             schema:
  *               $ref: '#/components/schemas/Error'
  */
-router.post(
-  '/',
-  ValidationMiddleware.sanitizeInput,
-  ValidationMiddleware.validate(PropertyAgentValidationRules.create),
-  (req, res) => {
-    try {
-      const agent = createAgent(req.body as CreatePropertyAgentRequest);
-      res.status(201).json(agent);
-    } catch (error) {
-      if (error instanceof Error && error.message === 'Email already exists') {
-        return res.status(409).json({ error: 'Email already exists' });
-      }
-      res.status(400).json({ error: 'Invalid data' });
-    }
-  }
-);
+router.post('/', validate(agentRules), (req, res) => {
+  res.status(201).json(createAgent(req.body as CreatePropertyAgentRequest));
+});
 
 /**
  * @swagger
@@ -70,9 +57,8 @@ router.post(
  *               items:
  *                 $ref: '#/components/schemas/PropertyAgent'
  */
-router.get('/', (req, res) => {
-  const agents = getAllAgents();
-  res.json(agents);
+router.get('/', (_req, res) => {
+  res.json(getAllAgents());
 });
 
 /**
@@ -157,25 +143,13 @@ router.get('/:id', (req, res) => {
  *             schema:
  *               $ref: '#/components/schemas/Error'
  */
-router.put(
-  '/:id',
-  ValidationMiddleware.sanitizeInput,
-  ValidationMiddleware.validate(PropertyAgentValidationRules.update),
-  (req, res) => {
-    try {
-      const agent = updateAgent(req.params.id, req.body as UpdatePropertyAgentRequest);
-      if (!agent) {
-        return res.status(404).json({ error: 'Agent not found' });
-      }
-      res.json(agent);
-    } catch (error) {
-      if (error instanceof Error && error.message === 'Email already exists') {
-        return res.status(409).json({ error: 'Email already exists' });
-      }
-      res.status(400).json({ error: 'Invalid data' });
-    }
+router.put('/:id', validate(agentRules, { partial: true }), (req, res) => {
+  const agent = updateAgent(req.params.id, req.body as UpdatePropertyAgentRequest);
+  if (!agent) {
+    return res.status(404).json({ error: 'Agent not found' });
   }
-);
+  res.json(agent);
+});
 
 /**
  * @swagger
@@ -198,6 +172,12 @@ router.put(
  *           application/json:
  *             schema:
  *               $ref: '#/components/schemas/SuccessMessage'
+ *       409:
+ *         description: The agent still has properties
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
  *       404:
  *         description: Agent not found
  *         content:
