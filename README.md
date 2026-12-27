@@ -1,212 +1,112 @@
-# Property Management System
+# Property management
 
-A full-stack TypeScript application for managing property agents, rental properties, tenants, and maintenance reminders.
+Keep track of rental properties and the agents who look after them. Built with Vue 3, Express and TypeScript.
 
-> **Assessment Test** - Created by Kevin Jan Barluado
+![Searching for vacant homes in Quezon City, marking one as occupied, then finding an agent by phone number](docs/assets/demo.gif)
 
-## Overview
+Each home is shown as an enamel house-number sign, and the colour tells you its status: blue is occupied, green is vacant, red is in maintenance.
 
-This application allows property agents to manage their rental properties, track tenants, and maintain notes/reminders for property-related tasks like maintenance and pest control.
+## What it does
 
-## Architecture
+- **Search as you type** across addresses, home types, statuses, agents, emails and phone numbers. It ignores accents, so `pena` finds Peña, and `0919` finds `+63 919`.
+- **Add, edit and delete** properties and agents in a side panel.
+- **Protects your data.** Emails must be unique, every property needs a real agent, and an agent who still has properties can't be deleted.
+- **Documents itself.** Every endpoint can be tried out in Swagger UI.
 
-- **Backend**: Express.js + TypeScript (REST API)
-- **Frontend**: Vue 3 + Vite
-- **Storage**: In-memory data store
-- **API Documentation**: Swagger/OpenAPI 3.0
-- **Deployment**: Docker with Node.js v22.20.0
+## Run it
 
-## Data Model
-
-![ER Diagram](docs/assets/diagram.png)
-
-
-**Entities:**
-- **Property Agents** - Main entity managing properties
-- **Properties** - Rental properties managed by agents
-- **Tenants** - People renting properties (grouped by family)
-- **Notes/Reminders** - Agent notes for property maintenance tasks
-
-**Current Implementation:**
-- Property Agent CRUD operations
-- Property, Tenant, and Notes entities (schema defined, API pending)
-
-## Quick Start
-
-### Prerequisites
-- Docker and Docker Compose
-- OR Node.js v22.20.0+ (for local development)
-
-### Using Docker (Recommended)
+With Docker:
 
 ```bash
-# Build and start all services
-docker-compose up -d
-
-# View logs
-docker-compose logs -f
-
-# Stop services
-docker-compose down
+docker compose up --build
 ```
 
-**Access Points:**
-- Frontend: http://localhost:8080
-- API: http://localhost:3000
-- API Documentation: http://localhost:3000/api-docs
+Then open http://localhost:8080. The API docs are at http://localhost:3000/api-docs.
 
-### Local Development
+Without Docker, use Node.js 22.12 or newer and two terminals:
 
-#### Backend
 ```bash
-cd server
-npm install
-npm run dev      # Development with hot reload
-npm run build    # Build TypeScript
-npm start        # Production mode
+cd server && npm install && npm run dev
 ```
 
-#### Frontend
 ```bash
-cd client
-npm install
-npm run dev      # Development server
-npm run build    # Production build
+cd client && npm install && npm run dev
 ```
 
-## API Endpoints
+Then open http://localhost:5173.
 
-### Property Agents
+The app starts with made-up sample data. Everything is kept in memory, so restarting the server resets it.
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `GET` | `/api/agents` | Get all agents |
-| `GET` | `/api/agents/:id` | Get agent by ID |
-| `POST` | `/api/agents` | Create new agent |
-| `PUT` | `/api/agents/:id` | Update agent |
-| `DELETE` | `/api/agents/:id` | Delete agent |
+## Screenshots
 
-### Request Examples
+| Agents | On a phone |
+| --- | --- |
+| <img src="docs/assets/agents.png" alt="List of agents with their email, phone number and property count" width="620"> | <img src="docs/assets/mobile.png" alt="Properties on a phone, two signs per row" width="220"> |
 
-**Create Agent (Postman/curl):**
-```bash
-curl -X POST http://localhost:3000/api/agents \
-  -H "Content-Type: application/json" \
-  -d '{
-    "firstName": "John",
-    "lastName": "Doe",
-    "email": "john.doe@example.com",
-    "mobileNumber": "+1234567890"
-  }'
+## How it's built
+
+| Part | Built with |
+| --- | --- |
+| Client | Vue 3, Vite, Tailwind CSS, Axios |
+| Server | Node.js, Express 5, TypeScript |
+| API docs | OpenAPI 3, Swagger UI |
+| Tests | Node.js test runner |
+
+```mermaid
+erDiagram
+    AGENT ||--o{ PROPERTY : "looks after"
+    AGENT {
+        uuid id
+        string firstName
+        string lastName
+        string email
+        string mobileNumber
+    }
+    PROPERTY {
+        uuid id
+        uuid agentId
+        string address
+        string type
+        int bedrooms
+        decimal bathrooms
+        decimal rentAmount
+        string status
+    }
 ```
 
-**Get All Agents:**
-```bash
-curl http://localhost:3000/api/agents
-```
+## API
 
-**Get Single Agent:**
-```bash
-curl http://localhost:3000/api/agents/{agent-id}
-```
+Agents and properties have the same five endpoints. Swap `agents` for `properties` as needed.
 
-**Delete Agent:**
-```bash
-curl -X DELETE http://localhost:3000/api/agents/{agent-id}
-```
+| Method | Endpoint | What it does |
+| --- | --- | --- |
+| `GET` | `/api/agents` | List all |
+| `GET` | `/api/agents/:id` | Get one |
+| `POST` | `/api/agents` | Create |
+| `PUT` | `/api/agents/:id` | Update the fields you send |
+| `DELETE` | `/api/agents/:id` | Delete |
 
-## Features
+Errors always come back as JSON:
 
-### Implemented
-- Property Agent CRUD operations
-- Input validation and sanitization
-- Email uniqueness constraint
-- Phone number format validation (international support)
-- Automatic timestamps (createdAt, updatedAt)
-- RESTful API with OpenAPI documentation
-- Modern Vue 3 UI with Tailwind CSS
-- Dockerized deployment
-
-### Validation Rules
-- **First Name / Last Name**: 1-50 characters, required
-- **Email**: Valid email format, unique, max 100 characters
-- **Mobile Number**: Min 10 digits, supports international formats
-  - Examples: `+1234567890`, `(123) 456-7890`, `+44 20 1234 5678`
-
-### Stretch Goal Improvement
-**Enhanced Security & Data Integrity:**
-- Input sanitization middleware to prevent XSS attacks
-- Email uniqueness validation to prevent duplicate agents
-- Comprehensive error handling with detailed validation messages
-- Phone number format validation supporting international numbers
-- Timestamps for audit trail (createdAt, updatedAt)
-
-## Error Handling
-
-**Backend (API Layer):**
-- Input validation before processing
-- Structured error responses with HTTP status codes
-- Detailed validation error messages
-- Duplicate detection (409 Conflict)
-
-**Frontend (UI Layer):**
-- HTML5 form validation for immediate feedback
-- Pattern matching for phone numbers
-- User-friendly error messages
-- Loading states during API calls
-
-**Error Response Format:**
 ```json
 {
   "success": false,
   "error": "Validation failed",
   "message": "Please check your input data",
-  "details": [
-    "mobileNumber must be a valid phone number"
-  ]
+  "details": ["mobileNumber must be a valid phone number"]
 }
 ```
 
-## Development Workflow
-
-The application was built incrementally with meaningful commits:
-
-1. **Foundation**: Basic Express + Vue setup
-2. **Core Features**: Property Agent CRUD operations
-3. **Validation**: Input validation and error handling
-4. **UI/UX**: Frontend form and list view
-5. **Documentation**: Swagger/OpenAPI integration
-6. **Security**: Input sanitization and constraints
-7. **DevOps**: Docker containerization
-
-## Testing
-
-**Manual Testing via Swagger UI:**
-Visit http://localhost:3000/api-docs to test all API endpoints interactively.
-
-**Using Postman/curl:**
-Import the OpenAPI spec from http://localhost:3000/api-docs.json
-
-## Docker Commands
+## Tests
 
 ```bash
-# Rebuild after code changes
-docker-compose up --build -d
-
-# View container logs
-docker-compose logs -f server
-docker-compose logs -f client
-
-# Reset everything
-docker-compose down -v --rmi all
-
-# Clean rebuild
-docker-compose up --build -d
+cd server && npm test
+cd client && npm test
 ```
 
-## Notes
+## Next
 
-- All data is stored in-memory and will be lost on server restart
-- The application uses UUID v4 for agent IDs
-- Timestamps are automatically managed by the system
-- CORS is enabled for local development
+- Save data in a database
+- Tenants, and reminders for maintenance work ([planned data model](docs/assets/diagram.png))
+
+Made by [Kevin Jan Barluado](https://github.com/kevinjanbarluado).
